@@ -1,0 +1,8 @@
+# pnpm 11 reads its settings from this file (not .npmrc / package.json#pnpm).
+#
+# esbuild locates its platform binary with require.resolve() from its own
+# directory. pnpm's isolated (junction) layout on Windows breaks that lookup, so
+# hoist the optional platform packages into the root node_modules where Node can
+# find them.
+publicHoistPattern:
+  - '@esbuild/*'
