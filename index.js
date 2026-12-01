@@ -1,4 +1,5 @@
 import websocket from './lib/ws.cjs'
+import { spawnBridge } from './src/pty-bridge.js'
 import { PATH, serveTerminal } from './src/transport.js'
 
 const { WebSocketServer } = websocket
@@ -30,22 +31,36 @@ async function spawn(ctx, request, signal) {
     cwd = await directory.ensure(agent, signal)
   }
 
+  let environment
   let profile = profiles[request.shell]
   if (!profile) {
-    const environment = await subprocess.terminalEnvironment(signal)
+    environment = await subprocess.terminalEnvironment(signal)
     const path = environment.defaultShell || (environment.platform === 'windows' ? 'cmd.exe' : '/bin/sh')
     const kind = path.split(/[\\/]/).at(-1).toLowerCase().replace(/\.exe$/, '')
     profile = [path, ...(profiles[kind]?.slice(1) ?? ['-i'])]
   }
   const [executable, ...args] = profile
   const path = await subprocess.resolveExecutable(executable, undefined, signal)
+  const shell = path.split(/[\\/]/).at(-1)
+  if (request.pixelWidth && typeof subprocess.spawn === 'function') {
+    try {
+      const wsl = shell.toLowerCase() === 'wsl.exe'
+      if (wsl || (environment ?? await subprocess.terminalEnvironment(signal)).platform === 'posix') {
+        const handle = await spawnBridge(subprocess, [path, ...args], cwd, request, signal, wsl)
+        return { handle, cwd, shell }
+      }
+    } catch (error) {
+      signal.throwIfAborted()
+      ctx.logger.debug('[bottom-terminal] Pixel-aware PTY startup failed', error)
+    }
+  }
   const handle = await subprocess.spawnTerminal({
     argv: [path, ...args], cwd, cols: request.cols, rows: request.rows,
     terminalType: 'xterm-256color',
     env: { COLORTERM: 'truecolor', ...(request.sessionId && { DSH_SESSION_ID: request.sessionId }) },
     graceMs: 1000, signal,
   })
-  return { handle, cwd, shell: path.split(/[\\/]/).at(-1) }
+  return { handle, cwd, shell }
 }
 
 export function apply(ctx) {

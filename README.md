@@ -4,7 +4,7 @@
 
 ## 安装
 
-1. 在 DSH 打开「插件 → 添加插件」，填入 `local-dsh-bottom-terminal-1.3.3.tgz` 的本机绝对路径。
+1. 在 DSH 打开「插件 → 添加插件」，填入 `local-dsh-bottom-terminal-1.3.4.tgz` 的本机绝对路径。
 2. 按界面提示安装并启用，重启后底部会出现「终端」按钮。安装包已包含运行时依赖，可以离线安装。
 
 已配置 GitHub SSH 访问时，也可以在「添加插件」中输入 `git+ssh://git@github.com/lesliejackson/dsh-bottom-terminal.git#v1.3.3` 安装。
@@ -46,6 +46,7 @@
 
 - 新终端从当前 DSH 会话的工作目录与执行环境启动。没有活动会话时使用宿主默认工作目录。每个分屏有独立的 PTY。
 - Windows 上选择 WSL 时，默认发行版会将 PTY 的工作目录映射到 Linux 路径。
+- 在 WSL 或 POSIX 执行环境中，底栏通过 Python 3 创建带像素尺寸的 PTY。`kitten icat --transfer-mode=stream 路径` 可在窗格内显示图片。发行版缺少 Python 3 时仍可打开普通终端。
 - 同一窗口切换 DSH 会话、终端标签或折叠底栏时，进程与滚动记录保持。可用终端数量取决于宿主资源。关闭标签或分屏、刷新页面、退出窗口时，对应的 PTY 会终止。
 - 宿主通过经过 DSH 浏览器所有者认证的 WebSocket 传输原始 PTY 字节。客户端直接交给 xterm 解析，按确认进度做背压。WebGL 可用时使用 GPU 渲染，遇到不支持或上下文丢失时回落到 DOM。
 - 底栏使用 DSH 的 `shell.bottom` 插槽。该槽一次容纳一个插件。

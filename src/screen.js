@@ -1,8 +1,9 @@
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import { ImageAddon } from '@xterm/addon-image'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { terminalFont, themes } from './appearance.js'
-import { MAX_COLS, MAX_ROWS, PATH } from './transport.js'
+import { MAX_COLS, MAX_PIXELS, MAX_ROWS, PATH } from './transport.js'
 
 function socketUrl() {
   const base = new URL(globalThis.__DSH_TRANSPORT__?.streamBaseUrl ?? document.baseURI)
@@ -22,6 +23,9 @@ export function mountScreen(element, options, onStatus) {
   const fit = new FitAddon()
   term.loadAddon(fit)
   term.open(element)
+  term.loadAddon(new ImageAddon({ sixelSupport: false, iipSupport: false }))
+  const screen = term.element.querySelector('.xterm-screen')
+  const window = element.ownerDocument.defaultView
   let socket
   let ready = false
   let disposed = false
@@ -43,17 +47,18 @@ export function mountScreen(element, options, onStatus) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
   }
 
-  function open(cols, rows) {
+  function open() {
     try { socket = new WebSocket(socketUrl()) }
     catch (error) {
       publish({ state: 'error', detail: error.message })
       return
     }
     socket.binaryType = 'arraybuffer'
+    let startSize
     socket.onopen = () => {
-      cols = term.cols
-      rows = term.rows
-      send(['start', cols, rows, options.sessionId ?? null, options.shell])
+      startSize = lastSize
+      const [cols, rows, ...pixels] = startSize
+      send(['start', cols, rows, options.sessionId ?? null, options.shell, ...pixels])
     }
     socket.onmessage = ({ data }) => {
       if (disposed) return
@@ -68,7 +73,7 @@ export function mountScreen(element, options, onStatus) {
       if (op === 'ready') {
         ready = true
         publish({ state: 'ready', shell: a, cwd: b })
-        if (cols !== term.cols || rows !== term.rows) send(['resize', term.cols, term.rows])
+        if (startSize !== lastSize) send(['resize', ...lastSize])
       } else if (op === 'exit') {
         ready = false
         publish({ state: 'exit', detail: a ?? b })
@@ -93,11 +98,15 @@ export function mountScreen(element, options, onStatus) {
     if (!size || !Number.isFinite(size.cols) || !Number.isFinite(size.rows)) return
     const cols = Math.max(2, Math.min(MAX_COLS, size.cols))
     const rows = Math.max(1, Math.min(MAX_ROWS, size.rows))
-    if (lastSize?.cols === cols && lastSize.rows === rows) return
-    lastSize = { cols, rows }
     term.resize(cols, rows)
-    if (!socket && status.state === 'opening') open(cols, rows)
-    else if (ready) send(['resize', cols, rows])
+    const bounds = screen.getBoundingClientRect()
+    const width = Math.min(MAX_PIXELS, Math.round(bounds.width * window.devicePixelRatio))
+    const height = Math.min(MAX_PIXELS, Math.round(bounds.height * window.devicePixelRatio))
+    const dimensions = width >= cols && height >= rows ? [cols, rows, width, height] : [cols, rows]
+    if (lastSize?.length === dimensions.length && dimensions.every((value, index) => value === lastSize[index])) return
+    lastSize = dimensions
+    if (!socket && status.state === 'opening') open()
+    else if (ready) send(['resize', ...dimensions])
   }
   const scheduleFit = () => {
     if (visible && fitJob === undefined) fitJob = requestAnimationFrame(doFit)
@@ -137,6 +146,8 @@ export function mountScreen(element, options, onStatus) {
 
   const observer = new ResizeObserver(scheduleFit)
   observer.observe(element)
+  observer.observe(screen)
+  window.addEventListener('resize', scheduleFit)
   document.fonts?.addEventListener('loadingdone', scheduleFit)
   function copySelection() {
     const clipboard = navigator.clipboard
@@ -190,6 +201,7 @@ export function mountScreen(element, options, onStatus) {
       clearTimeout(gpuJob)
       cancelAnimationFrame(fitJob)
       observer.disconnect()
+      window.removeEventListener('resize', scheduleFit)
       document.fonts?.removeEventListener('loadingdone', scheduleFit)
       socket?.close()
       selectionChange.dispose()

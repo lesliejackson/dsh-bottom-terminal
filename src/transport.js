@@ -1,15 +1,21 @@
 export const PATH = '/bottom-terminal/pty'
 export const MAX_COLS = 500
 export const MAX_ROWS = 200
+export const MAX_PIXELS = 65535
 export const SHELLS = ['default', 'pwsh', 'powershell', 'cmd', 'wsl', 'bash', 'zsh', 'fish']
 
 const BLOCK = 32 * 1024
 const WINDOW = 256 * 1024
 const MAX_INPUT = 128 * 1024
 
-function validSize(cols, rows) {
-  return Number.isInteger(cols) && cols >= 2 && cols <= MAX_COLS
-    && Number.isInteger(rows) && rows >= 1 && rows <= MAX_ROWS
+function parseSize(cols, rows, pixelWidth, pixelHeight) {
+  if (!Number.isInteger(cols) || cols < 2 || cols > MAX_COLS
+    || !Number.isInteger(rows) || rows < 1 || rows > MAX_ROWS) return
+  if (pixelWidth === undefined && pixelHeight === undefined) return { cols, rows }
+  if (Number.isInteger(pixelWidth) && pixelWidth >= cols && pixelWidth <= MAX_PIXELS
+    && Number.isInteger(pixelHeight) && pixelHeight >= rows && pixelHeight <= MAX_PIXELS) {
+    return { cols, rows, pixelWidth, pixelHeight }
+  }
 }
 
 export function serveTerminal(ws, spawn, report) {
@@ -95,16 +101,17 @@ export function serveTerminal(ws, spawn, report) {
       fail('Invalid terminal message')
       return
     }
-    const [op, a, b, c, d] = message
+    const [op, a, b, c, d, pixelWidth, pixelHeight] = message
     if (op === 'start') {
+      const size = parseSize(a, b, pixelWidth, pixelHeight)
       const validSession = c === null || (typeof c === 'string' && c.length > 0 && c.length <= 256)
-      if (started || !validSize(a, b) || !SHELLS.includes(d) || !validSession) {
+      if (started || !size || !SHELLS.includes(d) || !validSession) {
         fail('Invalid terminal start request')
         return
       }
       clearTimeout(startTimer)
       started = true
-      allocation = start({ cols: a, rows: b, sessionId: c ?? undefined, shell: d }).catch(fail)
+      allocation = start({ ...size, sessionId: c ?? undefined, shell: d }).catch(fail)
       return
     }
     if (!handle) {
@@ -117,7 +124,8 @@ export function serveTerminal(ws, spawn, report) {
       return
     }
     const input = op === 'input' && typeof a === 'string'
-    if (!input && !(op === 'resize' && validSize(a, b))) {
+    const size = op === 'resize' ? parseSize(a, b, c, d) : undefined
+    if (!input && !size) {
       fail('Invalid terminal operation')
       return
     }
@@ -130,7 +138,8 @@ export function serveTerminal(ws, spawn, report) {
     operations = operations.then(async () => {
       if (signal.aborted || ended) return
       if (input) await handle.write(a)
-      else await handle.resize(a, b)
+      else if (size.pixelWidth === undefined) await handle.resize(a, b)
+      else await handle.resize(a, b, size.pixelWidth, size.pixelHeight)
     }).catch(fail).finally(() => { queuedInput -= cost })
   }
 

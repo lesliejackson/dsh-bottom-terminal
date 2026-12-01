@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-bottom-terminal",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "description": "Independent bottom terminal for DSH with raw PTY streaming, WebGL rendering and split panes.",
   "type": "module",
   "license": "MIT",
@@ -14,13 +14,14 @@
     "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["index.js", "src/transport.js", "lib/", "locale/", "cordis.patch.yml", "README.md", "LICENSE"],
+  "files": ["index.js", "src/transport.js", "src/pty-bridge.*", "lib/", "locale/", "cordis.patch.yml", "README.md", "LICENSE"],
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test"
   },
   "devDependencies": {
     "@xterm/addon-fit": "0.12.0-beta.336",
+    "@xterm/addon-image": "0.10.0-beta.301",
     "@xterm/addon-webgl": "0.20.0-beta.333",
     "@xterm/xterm": "6.1.0-beta.340",
     "esbuild": "0.28.2",

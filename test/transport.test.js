@@ -28,7 +28,7 @@ function setup() {
     output,
     done: outcome.promise,
     async write(data) { operations.push(['input', data]) },
-    async resize(cols, rows) { operations.push(['resize', cols, rows]) },
+    async resize(...size) { operations.push(['resize', ...size]) },
     async terminate() { operations.push(['terminate']); output.end() },
   }
   const served = serveTerminal(ws, async request => {
@@ -77,6 +77,34 @@ test('pauses at the output watermark and resumes after client acknowledgement', 
   ws.close()
   await served
   assert.deepEqual(errors, [])
+})
+
+test('preserves pixel geometry on allocation and on a pixel-only resize', async () => {
+  const { ws, operations, served } = setup()
+  ws.receive(['start', 80, 24, null, 'wsl', 800, 480])
+  await turn()
+  ws.receive(['resize', 80, 24, 1000, 600])
+  await turn()
+  ws.close()
+  await served
+
+  assert.deepEqual(operations, [
+    ['start', { cols: 80, rows: 24, pixelWidth: 800, pixelHeight: 480, sessionId: undefined, shell: 'wsl' }],
+    ['resize', 80, 24, 1000, 600], ['terminate'],
+  ])
+})
+
+test('rejects geometry with a missing or out-of-range pixel dimension', async () => {
+  for (const frame of [
+    ['start', 80, 24, null, 'wsl', 800],
+    ['start', 80, 24, null, 'wsl', 800, 65536],
+  ]) {
+    const { ws, operations, served } = setup()
+    ws.receive(frame)
+    await served
+    assert.deepEqual(operations, [])
+    assert.deepEqual(ws.frames, [['error', 'Invalid terminal start request']])
+  }
 })
 
 test('terminates a PTY that finishes allocating after its socket disconnects', async () => {

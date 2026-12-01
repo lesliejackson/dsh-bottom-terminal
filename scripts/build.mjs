@@ -32,8 +32,8 @@ await Promise.all([
   }),
 ])
 
-const licenses = await Promise.all(['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-webgl', 'ws'].map(async pkg => {
-  // All four packages place their main file at the root or one directory below it.
+const licenses = await Promise.all(['@xterm/xterm', '@xterm/addon-fit', '@xterm/addon-image', '@xterm/addon-webgl', 'ws'].map(async pkg => {
+  // Each package places its main file at the root or one directory below it.
   const entry = require.resolve(pkg)
   const manifest = /[\\/]lib[\\/]/.test(entry) ? resolve(dirname(entry), '..') : dirname(entry)
   return pkg + '\n\n' + await readFile(resolve(manifest, 'LICENSE'), 'utf8')
