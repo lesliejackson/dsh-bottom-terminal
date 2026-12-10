@@ -4,7 +4,7 @@
 
 ## 安装
 
-1. 在 DSH 打开「插件 → 添加插件」，填入 `local-dsh-bottom-terminal-1.3.4.tgz` 的本机绝对路径。
+1. 在 DSH 打开「插件 → 添加插件」，填入 `local-dsh-bottom-terminal-1.4.0.tgz` 的本机绝对路径。
 2. 按界面提示安装并启用，重启后底部会出现「终端」按钮。安装包已包含运行时依赖，可以离线安装。
 
 已配置 GitHub SSH 访问时，也可以在「添加插件」中输入 `git+ssh://git@github.com/lesliejackson/dsh-bottom-terminal.git#v1.3.3` 安装。
@@ -22,6 +22,7 @@
 | 关闭当前终端标签 | Ctrl + Shift + 9 | ⌘ + ⇧ + 9 |
 | 全屏 / 恢复高度 | Ctrl + Shift + 单引号 | ⌘ + ⇧ + 单引号 |
 | 上一个 / 下一个标签 | Ctrl + Shift + [ / ] | ⌘ + ⇧ + [ / ] |
+| 上一个 / 下一个标签（终端内） | Ctrl + PageUp / PageDown | Ctrl + PageUp / PageDown |
 | 上一个 / 下一个分屏 | Ctrl + Shift + , / . | ⌘ + ⇧ + , / . |
 | 向右分屏（左右排列） | Ctrl + Shift + 1 | Ctrl + Shift + 1 |
 | 向下分屏（上下排列） | Ctrl + Shift + 2 | Ctrl + Shift + 2 |
@@ -29,6 +30,8 @@
 | 放大 / 恢复当前分屏 | Ctrl + M | Ctrl + M |
 
 关闭标签的快捷键在焦点位于底栏终端时可用，会关闭当前标签及其中的所有分屏。
+
+`Ctrl + PageUp / PageDown` 只在焦点位于终端时切换标签，固定在插件内部处理，不出现在快捷键编辑器中，也不能改绑。底栏会在 xterm 编码之前吞掉这两个组合，即使当前只有一个标签也如此；否则 bash 等 readline shell 会收到 `CSI 5;5~` / `CSI 6;5~`，把共有的 `5~` 尾巴当普通字符留在提示符后。需要把这两个组合留给终端内的程序（例如 tmux）时，可改用 `Ctrl + Shift + PageUp / PageDown`。
 
 快捷键可在 DSH 的「设置 → 通用 → 快捷键 → 编辑快捷键」中调整。Linux 网页端的展开、全屏、新建、关闭和切换标签保留表中的内置组合，通过设置可以添加该平台支持的其他组合。
 

@@ -24,6 +24,18 @@ const globalKeys = new Set(['toggle', 'newTab', 'fullscreen'])
 const panelSelector = '.dsh-bottom-terminal'
 const editableSelector = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]'
 
+// Ctrl+PageUp/PageDown are the conventional tab chords of terminal emulators.
+// xterm would encode them as CSI 5;5~ / CSI 6;5~; readline-based shells only
+// know the unmodified PageUp/PageDown sequences, so they ring the bell and
+// leave the shared "5~" tail in the prompt. The dock consumes the chord before
+// xterm sees it, also with a single tab open.
+export function pageSwitchDirection(event) {
+  if (!event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return 0
+  if (event.code === 'PageUp') return -1
+  if (event.code === 'PageDown') return 1
+  return 0
+}
+
 function matchesBinding(event, binding) {
   const { code, modifiers, secondCode } = binding
   return secondCode === undefined && event.code === code
@@ -85,6 +97,18 @@ export function registerShortcuts(service, t, actions) {
     if (!target || target.closest('[role="dialog"]')
         || document.querySelector('[role="dialog"][aria-modal="true"], [role="menu"], dialog[open]')) return
 
+    // Keep the emulator tab chord inside the terminal. It is handled before
+    // the host's shortcuts so the escape sequence never reaches the shell, and
+    // it is swallowed even when only one tab is open.
+    const tabDirection = pageSwitchDirection(event)
+    if (tabDirection !== 0 && target.closest(panelSelector) && target.closest('.xterm')) {
+      event.preventDefault()
+      event.stopPropagation()
+      const run = tabDirection < 0 ? actions.current?.previousTab : actions.current?.nextTab
+      run?.()
+      return
+    }
+
     // Capture matching commands before xterm consumes their key events.
     if (paneBindings.size && target.closest(panelSelector) && service.config.getSnapshot().status !== 'loading') {
       for (const row of service.catalog.getSnapshot()) {
@@ -112,10 +136,11 @@ export function registerShortcuts(service, t, actions) {
     run()
   }
 
-  const capture = paneBindings.size > 0 || linuxBindings.size > 0
-  if (capture) window.addEventListener('keydown', keydown, true)
+  // The tab chord must be seen even when every registration was rejected by
+  // the host, so the capture listener is unconditional.
+  window.addEventListener('keydown', keydown, true)
   return () => {
-    if (capture) window.removeEventListener('keydown', keydown, true)
+    window.removeEventListener('keydown', keydown, true)
     for (const dispose of disposers) dispose()
   }
 }
