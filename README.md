@@ -4,10 +4,10 @@
 
 ## 安装
 
-1. 在 DSH 打开「插件 → 添加插件」，填入 `local-dsh-bottom-terminal-1.3.3.tgz` 的本机绝对路径。
+1. 在 DSH 打开「插件 → 添加插件」，填入 `local-dsh-bottom-terminal-1.3.4.tgz` 的本机绝对路径。
 2. 按界面提示安装并启用，重启后底部会出现「终端」按钮。安装包已包含运行时依赖，可以离线安装。
 
-已配置 GitHub SSH 访问时，也可以在「添加插件」中输入 `git+ssh://git@github.com/lesliejackson/dsh-bottom-terminal.git#v1.3.3` 安装。
+已配置 GitHub SSH 访问时，也可以在「添加插件」中输入 `git+ssh://git@github.com/lesliejackson/dsh-bottom-terminal.git#v1.3.4` 安装。
 
 ## 设置与快捷键
 
@@ -47,7 +47,7 @@
 - 新终端从当前 DSH 会话的工作目录与执行环境启动。没有活动会话时使用宿主默认工作目录。每个分屏有独立的 PTY。
 - Windows 上选择 WSL 时，默认发行版会将 PTY 的工作目录映射到 Linux 路径。
 - 同一窗口切换 DSH 会话、终端标签或折叠底栏时，进程与滚动记录保持。可用终端数量取决于宿主资源。关闭标签或分屏、刷新页面、退出窗口时，对应的 PTY 会终止。
-- 宿主通过经过 DSH 浏览器所有者认证的 WebSocket 传输原始 PTY 字节。客户端直接交给 xterm 解析，按确认进度做背压。WebGL 可用时使用 GPU 渲染，遇到不支持或上下文丢失时回落到 DOM。
+- 宿主通过 DSH 认证的 WebSocket 传输原始 PTY 字节：升级路由声明 `auth: 'required'`，由 Connection 完成来源与凭据校验并把准入 Peer 传给插件，插件只接受所有者 Peer 且要求浏览器 Origin。客户端直接交给 xterm 解析，按确认进度做背压。WebGL 可用时使用 GPU 渲染，遇到不支持或上下文丢失时回落到 DOM。
 - 底栏使用 DSH 的 `shell.bottom` 插槽。该槽一次容纳一个插件。
 
 ## 开发
@@ -61,4 +61,4 @@ npm pack
 
 版本标签中已包含运行文件。克隆后执行 `npm pack` 即可生成离线安装包。
 
-运行时面向 DSH 0.2.2-rc 系列。v1.3.0 已在 Linux Web 宿主 0.2.2-rc.1 验证 PTY，并通过客户端的快捷键与分屏集成测试。第三方组件授权见 `lib/THIRD-PARTY-LICENSES.txt`。
+运行时面向 DSH 0.3.0-rc 系列：升级路由由宿主准入并传入 Peer，插件不再自行调用 `connection.admit`。0.2.2-rc.1 宿主不传递准入 Peer，不兼容。v1.3.0 已在 Linux Web 宿主 0.2.2-rc.1 验证 PTY，并通过客户端的快捷键与分屏集成测试；v1.3.4 已在 Windows 桌面宿主 0.3.0-rc.1 验证 PTY，升级握手返回 101，新建终端进入就绪并可输入输出。第三方组件授权见 `lib/THIRD-PARTY-LICENSES.txt`。
