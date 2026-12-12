@@ -122,6 +122,7 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
 
 .dsh-bottom-terminal .dbt-workspace {
   position: relative;
+  isolation: isolate;
   display: block;
   flex: 1 1 auto;
   min-height: 0;
@@ -130,6 +131,7 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
 
 .dsh-bottom-terminal .dbt-pane {
   position: absolute;
+  z-index: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -138,7 +140,82 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
 }
 
 .dsh-bottom-terminal .dbt-pane[data-active="true"] { border-top-color: var(--dbt-accent); }
-.dsh-bottom-terminal[data-pane-zoomed] .dbt-pane[data-active="true"] { inset: 0; }
+
+/* Keep the xterm grid the same size when focus moves between panes. */
+.dsh-bottom-terminal[data-has-splits] .dbt-pane {
+  border-width: 2px;
+  border-radius: 8px;
+}
+
+.dsh-bottom-terminal[data-has-splits] .dbt-pane[data-active="true"] { border-color: #58c142; }
+
+.dsh-bottom-terminal .dbt-zoom-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: rgb(0 0 0 / 24%);
+  backdrop-filter: blur(3px);
+  cursor: zoom-out;
+}
+
+.dsh-bottom-terminal[data-pane-zoomed] .dbt-pane[data-active="true"] {
+  inset: clamp(6px, 2.5%, 32px) clamp(8px, 2.5%, 56px);
+  z-index: 2;
+  background: var(--dbt-bg);
+  box-shadow: 0 8px 28px #0005;
+}
+
+/* Draw the original layout over a zoomed pane without resizing its PTY. */
+.dsh-bottom-terminal .dbt-numbers {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+}
+
+.dsh-bottom-terminal[data-pane-zoomed] .dbt-numbers {
+  margin: auto;
+  width: min(80%, 720px);
+  height: min(80%, 420px);
+  background: rgb(22 23 28 / 88%);
+  border-radius: 8px;
+  box-shadow: 0 6px 28px #0006;
+}
+
+.dsh-bottom-terminal .dbt-number-cell {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.dsh-bottom-terminal[data-pane-zoomed] .dbt-number-cell {
+  box-shadow: inset 0 0 0 1px #ffffff38;
+  border-radius: 8px;
+}
+
+.dsh-bottom-terminal .dbt-number-cell > span {
+  display: grid;
+  place-items: center;
+  min-width: 1.6em;
+  height: 1.6em;
+  padding-inline: .1em;
+  font: 700 clamp(10px, 42cqmin, 32px)/1 system-ui, sans-serif;
+  color: white;
+  background: #202127;
+  border: 1px solid #ffffff66;
+  border-radius: .36em;
+  box-shadow: 0 3px 14px #0006;
+}
+
+.dsh-bottom-terminal .dbt-number-cell[data-current] > span {
+  background: #58c142;
+  border-color: #58c142;
+  color: #101c0c;
+}
+
+.dsh-bottom-terminal .dbt-number-cell[data-dim] > span { opacity: .35; }
 
 .dsh-bottom-terminal .dbt-pane-info {
   display: flex;

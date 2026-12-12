@@ -38,7 +38,7 @@ function pointerDrag(event, value) {
   event.preventDefault()
 }
 
-function Pane({ pane, active, shown, style, preferences, screens, select, restart, t }) {
+function Pane({ pane, active, shown, background, style, preferences, screens, select, restart, t }) {
   const root = useRef(null)
   const instance = useRef(null)
   const [status, setStatus] = useState({ state: 'opening', renderer: 'dom' })
@@ -63,7 +63,7 @@ function Pane({ pane, active, shown, style, preferences, screens, select, restar
   const detail = status.detail == null ? '' : ' · ' + status.detail
 
   return h('div', {
-    className: 'dbt-pane', hidden: !shown, style,
+    className: 'dbt-pane', hidden: !shown, inert: background ? 'inert' : undefined, style,
     'data-terminal-pane': pane.id, 'data-terminal-state': status.state,
     'data-terminal-renderer': status.renderer, 'data-active': active || undefined,
     onPointerDownCapture: () => select(pane.id), onFocusCapture: () => select(pane.id),
@@ -76,6 +76,15 @@ function Pane({ pane, active, shown, style, preferences, screens, select, restar
   h('span', null, status.state === 'ready' ? status.cwd : t(status.state) + detail),
   stopped && tool(t('restart'), '↻', restart)),
   h('div', { className: 'dbt-screen', ref: root }))
+}
+
+function PaneNumbers({ panes, active, prefix }) {
+  return h('div', { className: 'dbt-numbers', 'aria-hidden': true },
+    Array.from(panes, ([id, style], index) => h('div', {
+      key: id, style, className: 'dbt-number-cell',
+      'data-current': id === active || undefined,
+      'data-dim': !String(index + 1).startsWith(prefix) || undefined,
+    }, h('span', null, index + 1))))
 }
 
 function Settings({ preferences, change, close, t }) {
@@ -143,6 +152,7 @@ function BottomTerminal({ useSessions, t, actions }) {
   const [tabs, setTabs] = useState([])
   const [selected, setSelected] = useState(null)
   const [renaming, setRenaming] = useState(null)
+  const [numberPrefix, setNumberPrefix] = useState(null)
   const counter = useRef(0)
   const screens = useRef(new Map()).current
   const wasOpen = useRef(false)
@@ -297,6 +307,7 @@ function BottomTerminal({ useSessions, t, actions }) {
       splitRight: canUsePaneShortcuts ? () => addSplit('x') : undefined,
       splitDown: canUsePaneShortcuts ? () => addSplit('y') : undefined,
       ...(canUsePaneShortcuts && hasSplits ? {
+        panePicker: { tabId: tab.id, panes: rects.panes, setNumberPrefix, selectPane },
         focusPaneLeft: () => focusAdjacentPane('left'),
         focusPaneRight: () => focusAdjacentPane('right'),
         focusPaneUp: () => focusAdjacentPane('up'),
@@ -362,6 +373,7 @@ function BottomTerminal({ useSessions, t, actions }) {
   return h('section', {
     ref: dock, className: 'dsh-bottom-terminal', 'aria-label': t('bottomTerminal'), 'data-open': open,
     'data-fullscreen': fullscreen || undefined,
+    'data-has-splits': hasSplits || undefined,
     'data-pane-zoomed': zoomed || undefined,
     style: {
       '--dbt-bg': theme.terminal.background, '--dbt-fg': theme.terminal.foreground,
@@ -395,14 +407,21 @@ function BottomTerminal({ useSessions, t, actions }) {
       tool(t(fullscreen ? 'restorePanel' : 'expandPanel'), fullscreen ? '↙' : '⛶', toggleFullscreen),
       tool(t('appearance'), '⚙', () => setSettings(!settings), { ref: settingsButton, 'aria-expanded': settings }))),
   h('div', { className: 'dbt-workspace', hidden: !open, ref: workspace },
-    tabs.flatMap(entry => entry.panes.map(pane => h(Pane, {
-      key: pane.id, pane, t, preferences, screens,
-      shown: open && entry.id === selected && (!zoomed || entry.active === pane.id),
-      active: entry.id === selected && entry.active === pane.id,
-      style: entry.id === selected && !zoomed ? rects.panes.get(pane.id) : undefined,
-      select: selectPane, restart: () => restartPane(entry.id, pane.id),
-    }))),
+    tabs.flatMap(entry => entry.panes.map(pane => {
+      const current = entry.id === selected
+      const active = current && entry.active === pane.id
+      return h(Pane, {
+        key: pane.id, pane, t, preferences, screens, active,
+        shown: open && current, background: current && zoomed && !active,
+        style: current && !(zoomed && active) ? rects.panes.get(pane.id) : undefined,
+        select: selectPane, restart: () => restartPane(entry.id, pane.id),
+      })
+    })),
     open && !zoomed && rects?.dividers.map(divider),
+    open && zoomed && h('div', { className: 'dbt-zoom-backdrop', onClick: togglePaneZoom }),
+    open && hasSplits && numberPrefix !== null && h(PaneNumbers, {
+      panes: rects.panes, active: tab.active, prefix: numberPrefix,
+    }),
     open && !tab && h('button', { className: 'dbt-empty', type: 'button', onClick: addTab }, t('newTab'))),
   open && settings && h(Settings, { preferences, change, close: closeSettings, t }))
 }
