@@ -32,6 +32,7 @@ export function mountScreen(element, options, onStatus) {
   let status = { state: 'opening', renderer: 'dom' }
   let preferences = options.preferences
   let visible = false
+  let fitPaused = false
   let fitJob
   let gpu
   let gpuJob
@@ -93,7 +94,7 @@ export function mountScreen(element, options, onStatus) {
 
   const doFit = () => {
     fitJob = undefined
-    if (!visible || element.clientHeight === 0 || element.clientWidth === 0) return
+    if (!visible || fitPaused || element.clientHeight === 0 || element.clientWidth === 0) return
     const size = fit.proposeDimensions()
     if (!size || !Number.isFinite(size.cols) || !Number.isFinite(size.rows)) return
     const cols = Math.max(2, Math.min(MAX_COLS, size.cols))
@@ -109,7 +110,7 @@ export function mountScreen(element, options, onStatus) {
     else if (ready) send(['resize', ...dimensions])
   }
   const scheduleFit = () => {
-    if (visible && fitJob === undefined) fitJob = requestAnimationFrame(doFit)
+    if (visible && !fitPaused && fitJob === undefined) fitJob = requestAnimationFrame(doFit)
   }
 
   function disposeGpu() {
@@ -178,6 +179,11 @@ export function mountScreen(element, options, onStatus) {
   publish({})
   return {
     focus: () => term.focus(),
+    // Only send the final grid size to the PTY, even if zoom reverses mid-flight.
+    setFitPaused(value) {
+      fitPaused = value
+      if (!value) scheduleFit()
+    },
     setVisible(value) {
       visible = value
       if (!visible) return

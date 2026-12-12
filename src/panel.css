@@ -121,6 +121,8 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
 .dsh-bottom-terminal .dbt-tools button { font-size: 16px; line-height: 1; }
 
 .dsh-bottom-terminal .dbt-workspace {
+  --dbt-zoom-x: clamp(8px, 2.5%, 56px);
+  --dbt-zoom-y: clamp(6px, 2.5%, 32px);
   position: relative;
   isolation: isolate;
   display: block;
@@ -153,16 +155,38 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
   position: absolute;
   inset: 0;
   z-index: 1;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
   background: rgb(0 0 0 / 24%);
   backdrop-filter: blur(3px);
   cursor: zoom-out;
 }
 
-.dsh-bottom-terminal[data-pane-zoomed] .dbt-pane[data-active="true"] {
-  inset: clamp(6px, 2.5%, 32px) clamp(8px, 2.5%, 56px);
+.dsh-bottom-terminal[data-pane-zoomed] .dbt-zoom-backdrop {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* A returning pane stays above the fading backdrop, below any incoming pane. */
+.dsh-bottom-terminal .dbt-pane[data-zoom-motion] {
   z-index: 2;
   background: var(--dbt-bg);
+}
+
+.dsh-bottom-terminal[data-pane-zoomed] .dbt-pane[data-active="true"] {
+  z-index: 3;
+  background: var(--dbt-bg);
   box-shadow: 0 8px 28px #0005;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dsh-bottom-terminal .dbt-zoom-backdrop {
+    transition: opacity 150ms linear, visibility 150ms linear;
+  }
+
+  .dsh-bottom-terminal .dbt-pane { transition: box-shadow 150ms linear; }
 }
 
 /* Draw the original layout over a zoomed pane without resizing its PTY. */
@@ -249,7 +273,7 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
 .dsh-bottom-terminal .dbt-height,
 .dsh-bottom-terminal .dbt-divider {
   position: absolute;
-  z-index: 3;
+  z-index: 1;
   touch-action: none;
 }
 

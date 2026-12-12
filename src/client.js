@@ -4,11 +4,12 @@ import panelCss from './panel.css'
 import { readPreferences, savePreferences, themes } from './appearance.js'
 import { adjacentPane, geometry, leaf, leaves, removePane, resizeSplit, splitPane } from './layout.js'
 import { mountScreen } from './screen.js'
+import { createPaneMotion, zoomBounds } from './zoom.js'
 import { SHELLS } from './transport.js'
 import { registerShortcuts } from './shortcuts.js'
 import { en, zh } from './labels.js'
 
-const { createElement: h, useEffect, useLayoutEffect, useRef, useState } = React
+const { createElement: h, useEffect, useLayoutEffect, useMemo, useRef, useState } = React
 const selectedSession = state => Object.values(state.byId).find(item => item.retainedBy?.mainView > 0)?.id
 
 function glyph(key) {
@@ -41,6 +42,7 @@ function pointerDrag(event, value) {
 function Pane({ pane, active, shown, background, style, preferences, screens, select, restart, t }) {
   const root = useRef(null)
   const instance = useRef(null)
+  const move = useRef(null)
   const [status, setStatus] = useState({ state: 'opening', renderer: 'dom' })
 
   useLayoutEffect(() => {
@@ -48,14 +50,18 @@ function Pane({ pane, active, shown, background, style, preferences, screens, se
       preferences, sessionId: pane.sessionId, shell: pane.shell,
     }, setStatus)
     instance.current = screen
+    move.current = createPaneMotion(root.current.parentElement, screen.setFitPaused)
     screens.set(pane.id, screen)
     return () => {
+      move.current(undefined)
+      move.current = null
       screens.delete(pane.id)
       instance.current = null
       screen.dispose()
     }
   }, [pane, screens])
 
+  useLayoutEffect(() => { move.current(shown ? style : undefined) }, [pane, shown, style])
   useLayoutEffect(() => { instance.current?.setVisible(shown) }, [pane, shown])
   useLayoutEffect(() => { instance.current?.setPreferences(preferences) }, [pane, preferences])
 
@@ -164,7 +170,8 @@ function BottomTerminal({ useSessions, t, actions }) {
   const tab = tabs.find(entry => entry.id === selected)
   const hasSplits = (tab?.panes.length ?? 0) > 1
   const zoomed = hasSplits && tab.zoomed
-  const rects = tab ? geometry(tab.tree) : null
+  const tree = tab?.tree
+  const rects = useMemo(() => tree ? geometry(tree) : null, [tree])
 
   function change(update) { setPreferences(current => ({ ...current, ...update })) }
   useEffect(() => { savePreferences(preferences) }, [preferences])
@@ -413,12 +420,12 @@ function BottomTerminal({ useSessions, t, actions }) {
       return h(Pane, {
         key: pane.id, pane, t, preferences, screens, active,
         shown: open && current, background: current && zoomed && !active,
-        style: current && !(zoomed && active) ? rects.panes.get(pane.id) : undefined,
+        style: current ? (zoomed && active ? zoomBounds : rects.panes.get(pane.id)) : undefined,
         select: selectPane, restart: () => restartPane(entry.id, pane.id),
       })
     })),
     open && !zoomed && rects?.dividers.map(divider),
-    open && zoomed && h('div', { className: 'dbt-zoom-backdrop', onClick: togglePaneZoom }),
+    open && hasSplits && h('div', { className: 'dbt-zoom-backdrop', onClick: zoomed ? togglePaneZoom : undefined }),
     open && hasSplits && numberPrefix !== null && h(PaneNumbers, {
       panes: rects.panes, active: tab.active, prefix: numberPrefix,
     }),
