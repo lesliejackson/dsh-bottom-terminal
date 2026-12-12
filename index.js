@@ -4,6 +4,8 @@ import { PATH, serveTerminal } from './src/transport.js'
 
 const { WebSocketServer } = websocket
 
+// `connection` admits the upgrade route through `webserver/authorize`; the
+// plugin consumes the admitted Peer instead of authenticating requests itself.
 export const inject = ['webServer', 'connection', 'subprocess', 'workingDirectory', 'sessionController']
 
 const profiles = {
@@ -73,11 +75,14 @@ export function apply(ctx) {
     const report = error => ctx.logger.warn('[bottom-terminal]', error)
     const off = ctx.webServer.registerUpgrade({
       path: PATH,
-      handler(req, socket, head) {
-        const admission = ctx.connection.admit(req)
+      // The host authorizes the upgrade before dispatch: Connection applies its
+      // source fence and credential providers, then passes the admitted Peer.
+      auth: 'required',
+      handler(req, socket, head, peer) {
         // The browser owner can run an interactive shell. API peers can have
-        // narrower capabilities even when their HTTP authentication succeeds.
-        if (!admission.peer || admission.peer !== ctx.connection.browserPeer || !req.headers.origin) {
+        // narrower capabilities even when their HTTP authentication succeeds;
+        // browsers always send Origin on a WebSocket handshake.
+        if (!peer || peer.principal.kind !== 'owner' || !req.headers.origin) {
           socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
           return
         }
