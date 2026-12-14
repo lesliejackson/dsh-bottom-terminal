@@ -175,6 +175,11 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
   background: var(--dbt-bg);
 }
 
+.dsh-bottom-terminal .dbt-pane[data-zoom-motion] .dbt-screen {
+  flex: none;
+  box-sizing: border-box;
+}
+
 .dsh-bottom-terminal[data-pane-zoomed] .dbt-pane[data-active="true"] {
   z-index: 3;
   background: var(--dbt-bg);
@@ -183,10 +188,10 @@ html[data-platform="darwin"]:not([data-fullscreen]) .dsh-bottom-terminal[data-fu
 
 @media (prefers-reduced-motion: no-preference) {
   .dsh-bottom-terminal .dbt-zoom-backdrop {
-    transition: opacity 150ms linear, visibility 150ms linear;
+    transition: opacity 120ms linear, visibility 120ms linear;
   }
 
-  .dsh-bottom-terminal .dbt-pane { transition: box-shadow 150ms linear; }
+  .dsh-bottom-terminal .dbt-pane { transition: box-shadow 120ms linear; }
 }
 
 /* Draw the original layout over a zoomed pane without resizing its PTY. */

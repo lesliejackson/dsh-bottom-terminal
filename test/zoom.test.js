@@ -32,7 +32,7 @@ test('zoom animates the exact split rectangle both ways and defers fitting until
   move(zoomBounds)
   assert.equal(motions.length, 1)
   assert.deepEqual(motions[0].frames, [split, zoomBounds])
-  assert.deepEqual(motions[0].options, { duration: 150, easing: 'linear' })
+  assert.deepEqual(motions[0].options, { duration: 120, easing: 'linear' })
   assert.deepEqual(fits, [true])
   motions[0].finish()
   await motions[0].finished

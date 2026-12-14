@@ -53,16 +53,17 @@ function Pane({ pane, active, shown, background, style, preferences, screens, se
     move.current = createPaneMotion(root.current.parentElement, screen.setFitPaused)
     screens.set(pane.id, screen)
     return () => {
+      screen.dispose()
       move.current(undefined)
       move.current = null
       screens.delete(pane.id)
       instance.current = null
-      screen.dispose()
     }
   }, [pane, screens])
 
   useLayoutEffect(() => { move.current(shown ? style : undefined) }, [pane, shown, style])
-  useLayoutEffect(() => { instance.current?.setVisible(shown) }, [pane, shown])
+  const zoomed = style === zoomBounds
+  useLayoutEffect(() => { instance.current?.setLayout(shown, zoomed) }, [pane, shown, zoomed])
   useLayoutEffect(() => { instance.current?.setPreferences(preferences) }, [pane, preferences])
 
   const stopped = status.state === 'exit' || status.state === 'error' || status.state === 'unavailable'

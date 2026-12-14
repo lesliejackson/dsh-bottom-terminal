@@ -3,7 +3,8 @@ import { FitAddon } from '@xterm/addon-fit'
 import { ImageAddon } from '@xterm/addon-image'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { terminalFont, themes } from './appearance.js'
-import { MAX_COLS, MAX_PIXELS, MAX_ROWS, PATH } from './transport.js'
+import { createFitScheduler, fitTerminal } from './fit.js'
+import { PATH } from './transport.js'
 
 function socketUrl() {
   const base = new URL(globalThis.__DSH_TRANSPORT__?.streamBaseUrl ?? document.baseURI)
@@ -31,13 +32,12 @@ export function mountScreen(element, options, onStatus) {
   let disposed = false
   let status = { state: 'opening', renderer: 'dom' }
   let preferences = options.preferences
-  let visible = false
-  let fitPaused = false
-  let fitJob
   let gpu
   let gpuJob
   let gpuFailed = false
   let lastSize
+  let viewportWidth
+  let viewportHeight
 
   function publish(update) {
     status = { ...status, ...update }
@@ -92,26 +92,17 @@ export function mountScreen(element, options, onStatus) {
     }
   }
 
-  const doFit = () => {
-    fitJob = undefined
-    if (!visible || fitPaused || element.clientHeight === 0 || element.clientWidth === 0) return
-    const size = fit.proposeDimensions()
-    if (!size || !Number.isFinite(size.cols) || !Number.isFinite(size.rows)) return
-    const cols = Math.max(2, Math.min(MAX_COLS, size.cols))
-    const rows = Math.max(1, Math.min(MAX_ROWS, size.rows))
-    term.resize(cols, rows)
-    const bounds = screen.getBoundingClientRect()
-    const width = Math.min(MAX_PIXELS, Math.round(bounds.width * window.devicePixelRatio))
-    const height = Math.min(MAX_PIXELS, Math.round(bounds.height * window.devicePixelRatio))
-    const dimensions = width >= cols && height >= rows ? [cols, rows, width, height] : [cols, rows]
+  const sizing = createFitScheduler(window, () => {
+    viewportWidth = element.clientWidth
+    viewportHeight = element.clientHeight
+    if (!viewportWidth || !viewportHeight) return
+    const dimensions = fitTerminal(term, fit, window.devicePixelRatio)
+    if (!dimensions) return
     if (lastSize?.length === dimensions.length && dimensions.every((value, index) => value === lastSize[index])) return
     lastSize = dimensions
     if (!socket && status.state === 'opening') open()
     else if (ready) send(['resize', ...dimensions])
-  }
-  const scheduleFit = () => {
-    if (visible && !fitPaused && fitJob === undefined) fitJob = requestAnimationFrame(doFit)
-  }
+  })
 
   function disposeGpu() {
     clearTimeout(gpuJob)
@@ -125,10 +116,10 @@ export function mountScreen(element, options, onStatus) {
   }
 
   function scheduleGpu() {
-    if (!visible || preferences.renderer !== 'auto' || gpu || gpuFailed || gpuJob !== undefined) return
+    if (!sizing.visible || preferences.renderer !== 'auto' || gpu || gpuFailed || gpuJob !== undefined) return
     gpuJob = setTimeout(() => {
       gpuJob = undefined
-      if (disposed || !visible) return
+      if (disposed || !sizing.visible) return
       const addon = new WebglAddon()
       try {
         term.loadAddon(addon)
@@ -145,11 +136,11 @@ export function mountScreen(element, options, onStatus) {
     }, 60)
   }
 
-  const observer = new ResizeObserver(scheduleFit)
+  const observer = new ResizeObserver(sizing.schedule)
   observer.observe(element)
   observer.observe(screen)
-  window.addEventListener('resize', scheduleFit)
-  document.fonts?.addEventListener('loadingdone', scheduleFit)
+  window.addEventListener('resize', sizing.schedule)
+  document.fonts?.addEventListener('loadingdone', sizing.schedule)
   function copySelection() {
     const clipboard = navigator.clipboard
     if (!clipboard || !term.hasSelection()) return false
@@ -179,15 +170,15 @@ export function mountScreen(element, options, onStatus) {
   publish({})
   return {
     focus: () => term.focus(),
-    // Only send the final grid size to the PTY, even if zoom reverses mid-flight.
-    setFitPaused(value) {
-      fitPaused = value
-      if (!value) scheduleFit()
+    // Clip the last measured viewport inside the moving frame. Reading its
+    // bounds here would force layout after React has set the target rectangle.
+    setFitPaused(paused) {
+      element.style.width = paused && viewportWidth ? viewportWidth + 'px' : ''
+      element.style.height = paused && viewportHeight ? viewportHeight + 'px' : ''
+      sizing.setPaused(paused)
     },
-    setVisible(value) {
-      visible = value
-      if (!visible) return
-      scheduleFit()
+    setLayout(shown, paneZoomed) {
+      sizing.setLayout(shown, paneZoomed)
       scheduleGpu()
     },
     setPreferences(value) {
@@ -199,16 +190,16 @@ export function mountScreen(element, options, onStatus) {
         else gpuFailed = false
       }
       preferences = value
-      scheduleFit()
+      sizing.schedule()
       scheduleGpu()
     },
     dispose() {
       disposed = true
       clearTimeout(gpuJob)
-      cancelAnimationFrame(fitJob)
+      sizing.dispose()
       observer.disconnect()
-      window.removeEventListener('resize', scheduleFit)
-      document.fonts?.removeEventListener('loadingdone', scheduleFit)
+      window.removeEventListener('resize', sizing.schedule)
+      document.fonts?.removeEventListener('loadingdone', sizing.schedule)
       socket?.close()
       selectionChange.dispose()
       term.dispose()

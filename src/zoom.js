@@ -40,7 +40,7 @@ export function createPaneMotion(element, setFitPaused) {
 
     animation?.cancel()
     splitBounds = split
-    const motion = element.animate([from, bounds], { duration: 150, easing: 'linear' })
+    const motion = element.animate([from, bounds], { duration: 120, easing: 'linear' })
     animation = motion
     element.dataset.zoomMotion = ''
     setFitPaused(true)
